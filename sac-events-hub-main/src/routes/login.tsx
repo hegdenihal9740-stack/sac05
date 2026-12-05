@@ -1,11 +1,33 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { formatPrice } from "@/lib/data";
 import { useSaved } from "@/lib/saved";
 import { cn } from "@/lib/utils";
-import { AUTH_RETURN_KEY, loginAccount, registerAccount } from "@/lib/auth";
+import { AUTH_RETURN_KEY, loginAccount, loginWithGoogle, registerAccount } from "@/lib/auth";
 import { useBookings } from "@/lib/bookings";
 import { usePublicEventListings } from "@/lib/event-listings";
+
+type GoogleCredentialResponse = { credential: string };
+type GoogleButtonOptions = { theme: "outline"; size: "large"; text: "continue_with"; width: number };
+
+declare global {
+  interface Window {
+    google?: {
+      accounts: {
+        id: {
+          initialize: (options: {
+            client_id: string;
+            callback: (response: GoogleCredentialResponse) => void;
+          }) => void;
+          renderButton: (parent: HTMLElement, options: GoogleButtonOptions) => void;
+        };
+      };
+    };
+  }
+}
+
+let initializedGoogleClientId: string | null = null;
+let googleCredentialHandler: ((credential: string) => void) | null = null;
 
 export const Route = createFileRoute("/login")({
   head: () => ({
@@ -20,6 +42,72 @@ export const Route = createFileRoute("/login")({
   }),
   component: ProfilePage,
 });
+
+function GoogleSignInButton({ onCredential }: { onCredential: (credential: string) => void }) {
+  const buttonRef = useRef<HTMLDivElement>(null);
+  const [loadError, setLoadError] = useState(false);
+  const clientId = import.meta.env["VITE_GOOGLE_CLIENT_ID"];
+
+  useEffect(() => {
+    googleCredentialHandler = onCredential;
+    return () => {
+      if (googleCredentialHandler === onCredential) googleCredentialHandler = null;
+    };
+  }, [onCredential]);
+
+  useEffect(() => {
+    if (!clientId) return;
+    let active = true;
+    let script = document.querySelector<HTMLScriptElement>('script[src="https://accounts.google.com/gsi/client"]');
+
+    const renderButton = () => {
+      if (!active || !buttonRef.current || !window.google) return;
+      if (initializedGoogleClientId !== clientId) {
+        window.google.accounts.id.initialize({
+          client_id: clientId,
+          callback: ({ credential }) => googleCredentialHandler?.(credential),
+        });
+        initializedGoogleClientId = clientId;
+      }
+      window.google.accounts.id.renderButton(buttonRef.current, {
+        theme: "outline",
+        size: "large",
+        text: "continue_with",
+        width: Math.min(384, buttonRef.current.clientWidth),
+      });
+    };
+    const handleLoadError = () => setLoadError(true);
+
+    let isNewScript = false;
+    if (!script) {
+      script = document.createElement("script");
+      script.src = "https://accounts.google.com/gsi/client";
+      script.async = true;
+      script.defer = true;
+      isNewScript = true;
+    }
+    if (window.google) renderButton();
+    else {
+      script.addEventListener("load", renderButton);
+      script.addEventListener("error", handleLoadError);
+      if (isNewScript) document.head.append(script);
+    }
+
+    return () => {
+      active = false;
+      script?.removeEventListener("load", renderButton);
+      script?.removeEventListener("error", handleLoadError);
+    };
+  }, [clientId]);
+
+  if (!clientId) {
+    return <p className="mt-4 text-center text-xs text-muted-foreground">Google sign-in needs OAuth setup.</p>;
+  }
+  if (loadError) {
+    return <p role="alert" className="mt-4 text-center text-sm text-primary">Google sign-in could not load.</p>;
+  }
+  return <div ref={buttonRef} className="mt-4 flex justify-center" />;
+}
 
 type Tab = "All" | "Purchased" | "Saved";
 
@@ -91,6 +179,26 @@ function ProfilePage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const finishLogin = useCallback(() => {
+    const returnTo = localStorage.getItem(AUTH_RETURN_KEY);
+    localStorage.removeItem(AUTH_RETURN_KEY);
+    if (returnTo && returnTo.startsWith("/") && !returnTo.startsWith("//")) window.location.assign(returnTo);
+    else void router.navigate({ to: "/" });
+  }, [router]);
+
+  const handleGoogleCredential = useCallback(async (credential: string) => {
+    setError("");
+    setBusy(true);
+    try {
+      await loginWithGoogle(credential);
+      finishLogin();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to continue with Google.");
+    } finally {
+      setBusy(false);
+    }
+  }, [finishLogin]);
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
@@ -102,10 +210,7 @@ function ProfilePage() {
       } else {
         await loginAccount(email, password);
       }
-      const returnTo = localStorage.getItem(AUTH_RETURN_KEY);
-      localStorage.removeItem(AUTH_RETURN_KEY);
-      if (returnTo && returnTo.startsWith("/") && !returnTo.startsWith("//")) window.location.assign(returnTo);
-      else void router.navigate({ to: "/" });
+      finishLogin();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to continue.");
     } finally {
@@ -137,6 +242,16 @@ function ProfilePage() {
         <button type="submit" disabled={busy} className="mt-8 w-full bg-primary py-4 text-[12px] font-bold uppercase tracking-[0.16em] text-primary-foreground disabled:opacity-60">
           {busy ? "Please wait…" : mode === "login" ? "Log in" : "Register"}
         </button>
+        {mode === "login" && (
+          <>
+            <div className="mt-6 flex items-center gap-3 text-xs text-muted-foreground">
+              <span className="h-px flex-1 bg-border" />
+              <span>or</span>
+              <span className="h-px flex-1 bg-border" />
+            </div>
+            <GoogleSignInButton onCredential={handleGoogleCredential} />
+          </>
+        )}
         <button type="button" onClick={() => { setMode(mode === "login" ? "register" : "login"); setError(""); }} className="mt-4 w-full text-center text-xs font-semibold text-muted-foreground">
           {mode === "login" ? "New here? Create an account" : "Already have an account? Log in"}
         </button>

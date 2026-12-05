@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'api_base_url' => getenv('API_BASE_URL') ?: '',
+    'google' => [
+        'client_id' => getenv('GOOGLE_CLIENT_ID') ?: '',
+    ],
     'db' => [
         'dsn' => getenv('DB_DSN') ?: 'mysql:host=127.0.0.1;dbname=sac_suite;charset=utf8mb4',
         'user' => getenv('DB_USER') ?: 'root',

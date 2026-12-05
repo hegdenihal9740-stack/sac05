@@ -94,6 +94,14 @@ export async function loginAccount(email: string, password: string): Promise<voi
   setAccount(result.user);
 }
 
+export async function loginWithGoogle(credential: string): Promise<void> {
+  const result = await apiRequest<{ user: SacAccount }>("/auth/google", {
+    method: "POST",
+    body: { credential },
+  });
+  setAccount(result.user);
+}
+
 export async function changeAccountPassword(currentPassword: string, newPassword: string): Promise<void> {
   await apiRequest<{ ok: true }>("/auth/change-password", {
     method: "POST",

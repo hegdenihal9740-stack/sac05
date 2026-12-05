@@ -1,0 +1,1 @@
+import{r as e}from"./useRouter-jReI_Skg.js";import{t}from"./CategoryPage-CF1ZadjS.js";var n=e(),r=()=>(0,n.jsx)(t,{cat:[`Sports`],title:`Sports`,text:`Championships, leagues, fixtures and results from every ground in India.`});export{r as component};

@@ -35,4 +35,13 @@ describe("Appthon auth CSRF recovery", () => {
     expect(String(fetchMock.mock.calls[1]?.[0])).toBe("/api/v1/appthon/auth/csrf");
     expect(new Headers(fetchMock.mock.calls[2]?.[1]?.headers).get("X-CSRF-Token")).toBe("fresh-token");
   });
+
+  it("uses the configured production API base and resolves legacy media paths", async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "https://api.saccommunity.com/v1/");
+    const { phpApiResourceUrl, phpApiUrl } = await import("@/lib/php-api-url");
+
+    expect(phpApiUrl("/appthon/auth/me")).toBe("https://api.saccommunity.com/v1/appthon/auth/me");
+    expect(phpApiResourceUrl("/api/v1/media/asset-id")).toBe("https://api.saccommunity.com/v1/media/asset-id");
+    vi.unstubAllEnvs();
+  });
 });

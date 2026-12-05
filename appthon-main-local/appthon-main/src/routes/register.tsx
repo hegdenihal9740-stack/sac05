@@ -7,6 +7,7 @@ import { AppthonStamp, CurvedArrow, DeskProps, TornLavenderEdge } from "@/compon
 import { SiteLayout } from "@/components/site/SiteLayout";
 import { prepareRegistrationUploads, registerTeam } from "@/lib/competition.functions";
 import { INDIAN_STATES, registrationSchema, STAGES, YEARS } from "@/lib/registration";
+import { phpApiUrl } from "@/lib/php-api-url";
 import { cn } from "@/lib/utils";
 
 const inputCls = cn(sharedInputCls, "px-3 py-2 text-sm");
@@ -73,7 +74,7 @@ function uploadRegistrationFile(code: string, email: string, role: string, file:
   form.append("email", email);
   form.append("role", role);
   form.append("file", file);
-  return fetch("/api/v1/appthon/registration-files", {
+  return fetch(phpApiUrl("/appthon/registration-files"), {
     method: "POST",
     credentials: "include",
     body: form,

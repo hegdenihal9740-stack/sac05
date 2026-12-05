@@ -1,3 +1,2 @@
 /appthon/* /appthon/index.html 200
 /* /index.html 200
-# Add a hosting-provider proxy rule so /api/* reaches the shared PHP API.

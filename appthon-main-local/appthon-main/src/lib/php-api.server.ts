@@ -15,8 +15,18 @@ export async function phpAppthonRequest<T>(
 ): Promise<T> {
   const request = getRequest();
   const cookie = request?.headers.get("cookie") ?? "";
+  const configuredBase =
+    process.env["PHP_API_BASE_URL"] ||
+    process.env["VITE_API_BASE_URL"] ||
+    import.meta.env.VITE_API_BASE_URL;
   const origin = process.env["PHP_API_ORIGIN"] || (request?.url ? new URL(request.url).origin : "");
-  if (!origin) throw new Error("The PHP API address is not configured.");
+  const apiBase = configuredBase
+    ? configuredBase.replace(/\/+$/, "")
+    : process.env["PHP_API_ORIGIN"] || import.meta.env.DEV
+      ? `${origin}/api/v1`
+      : "https://api.saccommunity.com/v1";
+  if (!apiBase) throw new Error("The PHP API address is not configured.");
+  const apiUrl = (apiPath: string) => `${apiBase}${apiPath}`;
 
   const send = (csrf?: string) => {
     const headers = new Headers({ Accept: "application/json" });
@@ -25,14 +35,14 @@ export async function phpAppthonRequest<T>(
     if (method !== "GET" && csrf) headers.set("X-CSRF-Token", csrf);
     const init: RequestInit = { method, headers, cache: "no-store" };
     if (body !== undefined) init.body = JSON.stringify(body);
-    return fetch(`${origin}/api/v1/appthon${path}`, init);
+    return fetch(apiUrl(`/appthon${path}`), init);
   };
   let response = await send(method === "GET" ? undefined : csrfFromCookie(cookie));
   let payload = await response.json().catch(() => null) as { error?: string } | null;
   if (method !== "GET" && response.status === 403 && payload?.error === csrfExpiredMessage) {
     const csrfHeaders = new Headers();
     if (cookie) csrfHeaders.set("Cookie", cookie);
-    const csrfResponse = await fetch(`${origin}/api/v1/appthon/auth/csrf`, {
+    const csrfResponse = await fetch(apiUrl("/appthon/auth/csrf"), {
       headers: csrfHeaders,
       cache: "no-store",
     });

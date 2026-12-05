@@ -10,6 +10,7 @@ import { getRegistrationDocumentUrl, getRegistrationDocuments } from "@/lib/admi
 import type { RegistrationPhotoAttachment } from "@/lib/registration-pdf";
 import { cn } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
+import { PHP_API_BASE_URL, phpApiResourceUrl } from "@/lib/php-api-url";
 
 type S = { status?: string | undefined; q?: string | undefined; id?: string | undefined };
 export const Route = createFileRoute("/admin/registrations")({
@@ -48,8 +49,9 @@ async function prepareRegistrationPhotoAttachments(
         throw new Error(result.error || `Could not retrieve ${uploadedDocument.label} for ${registration.code}.`);
       }
 
-      const url = new URL(result.url, window.location.origin);
-      if (url.origin !== window.location.origin) throw new Error("A registration document URL was invalid.");
+      const url = new URL(phpApiResourceUrl(result.url), window.location.origin);
+      const apiOrigin = new URL(PHP_API_BASE_URL, window.location.origin).origin;
+      if (url.origin !== apiOrigin) throw new Error("A registration document URL was invalid.");
       const response = await fetch(url, { credentials: "include", cache: "no-store" });
       if (!response.ok) throw new Error(`Could not download ${uploadedDocument.label} for ${registration.code}.`);
       let blob = await response.blob();

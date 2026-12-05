@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { createServer, request as createRequest } from "node:http";
 import { networkInterfaces } from "node:os";
@@ -12,6 +13,25 @@ const phpPort = 8090;
 const children = [];
 let stopping = false;
 let emailWorkerTimer;
+
+function getPhpCaBundle() {
+  const configured = process.env.PHP_CURL_CAINFO || process.env.CURL_CA_BUNDLE || process.env.SSL_CERT_FILE;
+  if (configured) {
+    if (!existsSync(configured)) {
+      throw new Error("PHP_CURL_CAINFO must point to an existing trusted CA bundle.");
+    }
+    return configured;
+  }
+  if (process.platform !== "win32") return null;
+
+  const candidates = [
+    resolve(process.env.ProgramFiles || "C:\\Program Files", "Git", "usr", "ssl", "certs", "ca-bundle.crt"),
+    resolve(process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)", "Git", "usr", "ssl", "certs", "ca-bundle.crt"),
+  ];
+  return candidates.find((candidate) => existsSync(candidate)) ?? null;
+}
+
+const phpCaBundle = getPhpCaBundle();
 
 function isPrivateIPv4(address) {
   const octets = address.split(".").map(Number);
@@ -195,9 +215,12 @@ function startProject(name, cwd, port) {
 }
 
 function startPhpApi() {
+  const phpIniOptions = phpCaBundle
+    ? ["-d", `curl.cainfo=${phpCaBundle}`, "-d", `openssl.cafile=${phpCaBundle}`]
+    : [];
   const child = spawn(
     "php",
-    ["-S", `127.0.0.1:${phpPort}`, "-t", backendRoot, resolve(backendRoot, "router.php")],
+    [...phpIniOptions, "-S", `127.0.0.1:${phpPort}`, "-t", backendRoot, resolve(backendRoot, "router.php")],
     {
       cwd: backendRoot,
       stdio: "inherit",

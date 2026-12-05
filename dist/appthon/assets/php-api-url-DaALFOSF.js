@@ -1,0 +1,1 @@
+var e=`https://api.saccommunity.com/v1`.replace(/\/+$/,``);function t(t){return`${e}${t.startsWith(`/`)?t:`/${t}`}`}function n(e){return/^https?:\/\//i.test(e)?e:t(e.replace(/^\/(?:api\/)?v1(?=\/|$)/,``))}export{n,t as r,e as t};

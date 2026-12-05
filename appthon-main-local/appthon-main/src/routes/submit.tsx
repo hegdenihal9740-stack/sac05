@@ -7,6 +7,7 @@ import { CurvedArrow, DeskProps } from "@/components/site/RegistrationDeskDecor"
 import { SiteLayout } from "@/components/site/SiteLayout";
 import { finalizeSubmission, lookupRegistration, prepareSubmissionUploads } from "@/lib/submission.functions";
 import { ACCEPTED_EXT, codeSchema, fileProblem, MAX_FILES } from "@/lib/registration";
+import { phpApiUrl } from "@/lib/php-api-url";
 
 export const Route = createFileRoute("/submit")({
   head: () => ({
@@ -35,7 +36,7 @@ function uploadWithProgress(code: string, file: File, onProgress: (p: number) =>
   form.append("file", file);
   return new Promise<{ path: string; size: number; type: string }>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/v1/appthon/project-files");
+    xhr.open("POST", phpApiUrl("/appthon/project-files"));
     xhr.withCredentials = true;
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
     xhr.onload = () => {

@@ -115,7 +115,6 @@ async function main() {
   const redirects = [
     "/appthon/* /appthon/index.html 200",
     "/* /index.html 200",
-    "# Add a hosting-provider proxy rule so /api/* reaches the shared PHP API.",
     "",
   ].join("\n");
   await writeFile(resolve(distRoot, "_redirects"), redirects);
@@ -125,7 +124,11 @@ async function main() {
       "Static SAC + Appthon build.",
       "SAC starts at / and Appthon starts at /appthon/.",
       "The PHP/MySQL API is not included in this folder.",
-      "Configure the host to route /api/* to the shared PHP API.",
+      "Client API calls default to https://api.saccommunity.com/v1.",
+      "Set VITE_API_BASE_URL at build time to override the API base.",
+      "Set VITE_GOOGLE_CLIENT_ID at build time to enable Continue with Google.",
+      "The PHP API must use the same GOOGLE_CLIENT_ID; authorize each site origin in Google Cloud Console.",
+      "The API must allow the exact frontend origin with credentialed CORS.",
       "Configure history fallbacks to /index.html and /appthon/index.html.",
       "Login, registration, submissions, admin actions, and live data need the API.",
       "The Appthon server functions are not available in a static-only deployment.",

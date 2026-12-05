@@ -1,1 +1,0 @@
-import{r as e}from"./useRouter-jReI_Skg.js";import{t}from"./CategoryPage-DJIp452c.js";var n=e(),r=()=>(0,n.jsx)(t,{cat:[`Gaming`],title:`Gaming`,text:`Esports tournaments, LAN cups and gaming arenas across India.`});export{r as component};

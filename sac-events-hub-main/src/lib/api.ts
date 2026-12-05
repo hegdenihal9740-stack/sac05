@@ -2,6 +2,14 @@ type ApiMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 let csrfToken: string | null = null;
 const csrfExpiredMessage = "Your session token expired. Refresh and try again.";
+const apiBaseUrl = (
+  import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.DEV ? "/api/v1" : "https://api.saccommunity.com/v1")
+).replace(/\/+$/, "");
+
+function apiUrl(path: string): string {
+  return `${apiBaseUrl}${path.startsWith("/") ? path : `/${path}`}`;
+}
 
 function csrfCookie(): string | null {
   const value = document.cookie.match(/(?:^|;\s*)SACCSRF=([^;]+)/)?.[1];
@@ -16,7 +24,7 @@ async function getCsrfToken(): Promise<string> {
   }
   if (csrfToken) return csrfToken;
 
-  const response = await fetch("/api/v1/auth/csrf", { credentials: "include", cache: "no-store" });
+  const response = await fetch(apiUrl("/auth/csrf"), { credentials: "include", cache: "no-store" });
   const payload = await response.json().catch(() => null) as { csrfToken?: string; error?: string } | null;
   if (!response.ok || !payload?.csrfToken) {
     throw new Error(payload?.error || "Could not start a secure session.");
@@ -27,7 +35,7 @@ async function getCsrfToken(): Promise<string> {
 
 async function refreshCsrfToken(): Promise<string> {
   csrfToken = null;
-  const response = await fetch("/api/v1/auth/csrf", { credentials: "include", cache: "no-store" });
+  const response = await fetch(apiUrl("/auth/csrf"), { credentials: "include", cache: "no-store" });
   const payload = await response.json().catch(() => null) as { csrfToken?: string; error?: string } | null;
   if (!response.ok || !payload?.csrfToken) {
     throw new Error(payload?.error || "Could not refresh the secure session.");
@@ -52,11 +60,11 @@ export async function apiRequest<T>(
     headers,
   };
   if (options.body !== undefined) init.body = JSON.stringify(options.body);
-  let response = await fetch(`/api/v1${path}`, init);
+  let response = await fetch(apiUrl(path), init);
   let payload = await response.json().catch(() => null) as (T & { error?: string; csrfToken?: string }) | null;
   if (method !== "GET" && response.status === 403 && payload?.error === csrfExpiredMessage) {
     headers.set("X-CSRF-Token", await refreshCsrfToken());
-    response = await fetch(`/api/v1${path}`, init);
+    response = await fetch(apiUrl(path), init);
     payload = await response.json().catch(() => null) as (T & { error?: string; csrfToken?: string }) | null;
   }
   if (!response.ok) {

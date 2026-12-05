@@ -158,7 +158,8 @@ function api_media_url(string $id): string
     $prefix = ($GLOBALS['api_session_context'] ?? 'sac') === 'appthon'
         ? 'appthon/media/'
         : 'media/';
-    return '/api/v1/' . $prefix . rawurlencode($id);
+    $base = rtrim((string)(api_config()['api_base_url'] ?? ''), '/');
+    return ($base !== '' ? $base : '/api/v1') . '/' . $prefix . rawurlencode($id);
 }
 
 function api_csrf_token(): string
